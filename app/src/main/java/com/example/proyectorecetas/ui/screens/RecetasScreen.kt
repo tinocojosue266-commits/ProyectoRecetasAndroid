@@ -9,11 +9,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.example.proyectorecetas.data.utils.ImagenBase64Utils
 import com.example.proyectorecetas.data.catalogo.Categoria
 import com.example.proyectorecetas.data.catalogo.CategoriaCatalogo
 import com.example.proyectorecetas.data.model.Receta
 import com.example.proyectorecetas.data.repository.RecetaRepository
 import kotlinx.coroutines.launch
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import com.example.proyectorecetas.BuildConfig
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
+
 
 @Composable
 fun RecetasScreen() {
@@ -461,6 +473,16 @@ fun RecetasScreen() {
                             Column(
                                 modifier = Modifier.padding(16.dp)
                             ) {
+                                AsyncImage(
+                                    model = "${BuildConfig.BASE_URL}Recetas/${receta.id}/imagen",
+                                    contentDescription = "Fotografía de ${receta.nombre}",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(140.dp),
+                                    contentScale = ContentScale.Crop
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
 
                                 Text(
                                     text = receta.nombre,
@@ -507,10 +529,66 @@ fun DetalleRecetaScreen(
     onEditar: () -> Unit,
     onEliminar: () -> Unit
 ) {
+    val context = LocalContext.current
+    val repository = remember { RecetaRepository() }
+    val scope = rememberCoroutineScope()
+
+    var subiendoImagen by remember { mutableStateOf(false) }
+    var mensajeImagen by remember { mutableStateOf<String?>(null) }
+    var errorImagen by remember { mutableStateOf(false)
+    }
+
+    // Photo Picker: permite seleccionar una imagen sin solicitar permisos de galería.
+    val selectorImagen = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                subiendoImagen = true
+                mensajeImagen = null
+                errorImagen = false
+
+                try {
+                    // Comprime la imagen y la convierte a Base64 sin saltos de línea.
+                    val imagenRequest = ImagenBase64Utils.convertirImagen(
+                        context = context,
+                        uri = uri
+                    )
+
+                    // Envía la imagen al endpoint PUT de la API.
+                    val resultado = repository.subirImagenBase64(
+                        id = receta.id,
+                        imagen = imagenRequest
+                    )
+
+                    resultado.fold(
+                        onSuccess = { respuesta ->
+                            mensajeImagen = respuesta.mensaje.ifBlank {
+                                "Imagen subida correctamente."
+                            }
+                            errorImagen = false
+                        },
+                        onFailure = { excepcion ->
+                            mensajeImagen = excepcion.message
+                                ?: "No se pudo subir la imagen."
+                            errorImagen = true
+                        }
+                    )
+                } catch (e: Exception) {
+                    mensajeImagen = e.message
+                        ?: "No se pudo procesar la imagen seleccionada."
+                        errorImagen = true
+                } finally {
+                    subiendoImagen = false
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
 
@@ -532,11 +610,23 @@ fun DetalleRecetaScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+      // Mostrar fotografía obtenida desde la API
+        AsyncImage(
+            model = "${BuildConfig.BASE_URL}Recetas/${receta.id}/imagen",
+            contentDescription = "Fotografía de ${receta.nombre}",
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+            contentScale = ContentScale.Crop
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+
         Text(
             text = "Descripción",
             style = MaterialTheme.typography.titleMedium
         )
-
         Text(text = receta.descripcion)
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -545,7 +635,6 @@ fun DetalleRecetaScreen(
             text = "Ingredientes",
             style = MaterialTheme.typography.titleMedium
         )
-
         Text(text = receta.ingredientes)
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -554,10 +643,72 @@ fun DetalleRecetaScreen(
             text = "Instrucciones",
             style = MaterialTheme.typography.titleMedium
         )
-
         Text(text = receta.instrucciones)
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+// Lectura en voz alta de la receta
+        TextToSpeechSection(
+            recetaId = receta.id,
+            texto = """
+        ${receta.nombre}.
+        Descripción: ${receta.descripcion}.
+        Ingredientes: ${receta.ingredientes}.
+        Instrucciones: ${receta.instrucciones}.
+    """.trimIndent()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Seleccionar y subir fotografía en Base64.
+        Button(
+            onClick = {
+                selectorImagen.launch(
+                    PickVisualMediaRequest(
+                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !subiendoImagen
+        ) {
+            Text("Seleccionar y subir fotografía")
+        }
+
+        if (subiendoImagen) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Comprimiendo y subiendo fotografía...")
+            }
+        }
+
+        if (mensajeImagen != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = mensajeImagen!!,
+                color = if (errorImagen) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+        }
+
+        // Sección para subir y reproducir videos
+        Spacer(modifier = Modifier.height(16.dp))
+
+        VideoRecetaSection(
+            recetaId = receta.id
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
 
         Button(
             onClick = onEditar,

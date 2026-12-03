@@ -1,3 +1,4 @@
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,14 +18,15 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Dirección de la API alojada en el otro computador
+        // Dirección de la API
         buildConfigField(
             "String",
             "BASE_URL",
             "\"http://192.168.1.243:5162/api/\""
         )
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -48,8 +50,8 @@ android {
 
 dependencies {
 
+    // Compose
     implementation(platform(libs.androidx.compose.bom))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
@@ -58,18 +60,21 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // Retrofit: consumir la API REST
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    // Retrofit y OkHttp
+    implementation(libs.retrofitCore)
+    implementation(libs.retrofitGson)
+    implementation(libs.okhttpCore)
+    implementation(libs.okhttpLogger)
 
-    // Convertir JSON a objetos Kotlin
-    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    // Coil: visualización de imágenes
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
-    // Cliente HTTP
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Media3: reproducción de videos
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
 
-    // Registro de solicitudes y respuestas HTTP
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
-
+    // Pruebas
     testImplementation(libs.junit)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -77,6 +82,7 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 
+    // Depuración
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

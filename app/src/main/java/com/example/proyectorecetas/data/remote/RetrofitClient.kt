@@ -1,3 +1,4 @@
+
 package com.example.proyectorecetas.data.remote
 
 import com.example.proyectorecetas.BuildConfig
@@ -16,8 +17,8 @@ object RetrofitClient {
     private val client = OkHttpClient.Builder()
         .addInterceptor(loggingInterceptor)
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(2, TimeUnit.MINUTES)
+        .writeTimeout(2, TimeUnit.MINUTES)
         .build()
 
     private val retrofit = Retrofit.Builder()
