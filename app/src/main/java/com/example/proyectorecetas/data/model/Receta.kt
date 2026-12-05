@@ -5,5 +5,6 @@ data class Receta(
     val nombre: String,
     val descripcion: String,
     val ingredientes: String,
-    val instrucciones: String
+    val instrucciones: String,
+    val categoriaId: Int = 1
 )

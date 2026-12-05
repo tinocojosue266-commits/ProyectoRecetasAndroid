@@ -6,13 +6,14 @@ data class Categoria(
 )
 
 object CategoriaCatalogo {
-
+    // IDs y nombres corresponden a RecetarioCatracho_CopiaDb.
     val categorias = listOf(
-        Categoria(1, "Desayunos"),
-        Categoria(2, "Almuerzos"),
-        Categoria(3, "Cenas"),
-        Categoria(4, "Postres"),
-        Categoria(5, "Bebidas"),
-        Categoria(6, "Snacks")
+        Categoria(1, "General"),
+        Categoria(2, "Desayuno"),
+        Categoria(3, "Almuerzo"),
+        Categoria(4, "Cena"),
+        Categoria(5, "Postre"),
+        Categoria(6, "Bebida"),
+        Categoria(7, "Antojito")
     )
 }

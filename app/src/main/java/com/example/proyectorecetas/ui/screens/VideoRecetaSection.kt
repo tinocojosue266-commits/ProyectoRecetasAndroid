@@ -36,8 +36,8 @@ fun VideoRecetaSection(recetaId: Int) {
         mutableStateOf<String?>(null)
     }
 
-    var videoSubido by remember {
-        mutableStateOf(false)
+    var videoSubido by remember(recetaId) {
+        mutableStateOf(true)
     }
 
     // Selector de videos MP4
@@ -53,27 +53,36 @@ fun VideoRecetaSection(recetaId: Int) {
                 progresoVideo = 0
                 mensajeVideo = null
 
-                val resultado = repository.subirVideo(
-                    id = recetaId,
-                    context = context,
-                    uri = uri,
-                    onProgress = { porcentaje ->
-                        progresoVideo = porcentaje
-                    }
-                )
+                try {
 
-                resultado.fold(
-                    onSuccess = {
-                        mensajeVideo = "Video guardado correctamente."
-                        videoSubido = true
-                    },
-                    onFailure = { excepcion ->
-                        mensajeVideo = excepcion.message
-                            ?: "No se pudo subir el video."
-                    }
-                )
+                    val resultado = repository.subirVideo(
+                        id = recetaId,
+                        context = context,
+                        uri = uri,
+                        onProgress = { porcentaje ->
+                            progresoVideo = porcentaje
+                        }
+                    )
 
-                subiendoVideo = false
+                    resultado.fold(
+                        onSuccess = {
+                            mensajeVideo = "Video guardado correctamente."
+                            videoSubido = true
+                        },
+                        onFailure = { excepcion ->
+                            mensajeVideo = excepcion.message
+                                ?: "No se pudo subir el video."
+                        }
+                    )
+
+                } catch (excepcion: Exception) {
+
+                    mensajeVideo = excepcion.message
+                        ?: "Ocurrió un error al subir el video."
+
+                } finally {
+                    subiendoVideo = false
+                }
             }
         }
     }
@@ -81,6 +90,13 @@ fun VideoRecetaSection(recetaId: Int) {
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
+
+        Text(
+            text = "Video de la receta",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = {
@@ -110,15 +126,11 @@ fun VideoRecetaSection(recetaId: Int) {
 
             Text(
                 text = mensajeVideo!!,
-                color = if (videoSubido) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.error
-                }
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
-        // Reproductor Media3 ExoPlayer
+        // Reproductor de video desde la API
         if (videoSubido) {
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -130,7 +142,9 @@ fun VideoRecetaSection(recetaId: Int) {
                 ExoPlayer.Builder(context)
                     .build()
                     .apply {
-                        setMediaItem(MediaItem.fromUri(videoUrl))
+                        setMediaItem(
+                            MediaItem.fromUri(videoUrl)
+                        )
                         prepare()
                         playWhenReady = false
                     }

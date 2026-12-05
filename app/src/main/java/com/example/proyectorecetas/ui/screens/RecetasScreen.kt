@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,487 +28,493 @@ import androidx.compose.foundation.verticalScroll
 
 
 
+
+// Paleta visual de Recetario Catracho: crema, terracota, verde y maíz.
+private val RecetarioColorScheme = lightColorScheme(
+    primary = Color(0xFFA64B2A),          // Terracota
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF3D6C8),
+    onPrimaryContainer = Color(0xFF4A2112),
+    secondary = Color(0xFF4D6845),       // Verde
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDCE8D5),
+    onSecondaryContainer = Color(0xFF20351C),
+    tertiary = Color(0xFFD9A441),        // Maíz dorado
+    onTertiary = Color(0xFF3D2C1E),
+    background = Color(0xFFFFF8EF),       // Crema
+    onBackground = Color(0xFF35271F),
+    surface = Color(0xFFFFFBF6),
+    onSurface = Color(0xFF35271F),
+    surfaceVariant = Color(0xFFF0E4D8),
+    onSurfaceVariant = Color(0xFF655348),
+    outline = Color(0xFFB9A596),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF)
+)
+
 @Composable
 fun RecetasScreen() {
+    MaterialTheme(colorScheme = RecetarioColorScheme) {
 
-    val repository = remember { RecetaRepository() }
-    val scope = rememberCoroutineScope()
+        val repository = remember { RecetaRepository() }
+        val scope = rememberCoroutineScope()
 
-    var recetas by remember { mutableStateOf<List<Receta>>(emptyList()) }
-    var busqueda by remember { mutableStateOf("") }
+        var recetas by remember { mutableStateOf<List<Receta>>(emptyList()) }
+        var busqueda by remember { mutableStateOf("") }
 
-    var cargando by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var mensaje by remember { mutableStateOf<String?>(null) }
+        var cargando by remember { mutableStateOf(true) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var mensaje by remember { mutableStateOf<String?>(null) }
 
-    var recargar by remember { mutableIntStateOf(0) }
+        var recargar by remember { mutableIntStateOf(0) }
 
-    var recetaSeleccionada by remember { mutableStateOf<Receta?>(null) }
-    var mostrarFormulario by remember { mutableStateOf(false) }
-    var recetaEditar by remember { mutableStateOf<Receta?>(null) }
+        var recetaSeleccionada by remember { mutableStateOf<Receta?>(null) }
+        var mostrarFormulario by remember { mutableStateOf(false) }
+        var recetaEditar by remember { mutableStateOf<Receta?>(null) }
 
-    var mostrarDialogoEliminar by remember { mutableStateOf(false) }
+        var mostrarDialogoEliminar by remember { mutableStateOf(false) }
 
-    // Categorías locales
-    var categoriasPorReceta by remember {
-        mutableStateOf<Map<Int, Int>>(emptyMap())
-    }
+        // Filtro de categorías
+        var categoriaFiltro by remember {
+            mutableStateOf<Categoria?>(null)
+        }
 
-    // Filtro de categorías
-    var categoriaFiltro by remember {
-        mutableStateOf<Categoria?>(null)
-    }
+        var desplegarFiltro by remember {
+            mutableStateOf(false)
+        }
 
-    var desplegarFiltro by remember {
-        mutableStateOf(false)
-    }
+        // Cargar recetas de la API
+        LaunchedEffect(recargar) {
 
-    // Cargar recetas de la API
-    LaunchedEffect(recargar) {
+            cargando = true
+            error = null
 
-        cargando = true
-        error = null
+            val resultado = repository.obtenerRecetas()
 
-        val resultado = repository.obtenerRecetas()
-
-        resultado.fold(
-            onSuccess = { lista ->
-                recetas = lista
-                error = null
-            },
-            onFailure = { excepcion ->
-                recetas = emptyList()
-                error = excepcion.message
-                    ?: "Error al cargar las recetas."
-            }
-        )
-
-        cargando = false
-    }
-
-    // Formulario crear y editar
-    if (mostrarFormulario) {
-
-        FormularioRecetaScreen(
-            receta = recetaEditar,
-            categoriaInicial = categoriasPorReceta[recetaEditar?.id] ?: 1,
-            errorServidor = error,
-
-            onCancelar = {
-                mostrarFormulario = false
-                recetaEditar = null
-                error = null
-            },
-
-            onGuardar = { receta, categoriaId ->
-
-                scope.launch {
-
+            resultado.fold(
+                onSuccess = { lista ->
+                    recetas = lista
                     error = null
+                },
+                onFailure = { excepcion ->
+                    recetas = emptyList()
+                    error = excepcion.message
+                        ?: "Error al cargar las recetas."
+                }
+            )
 
-                    if (recetaEditar == null) {
+            cargando = false
+        }
 
-                        val resultado = repository.crearReceta(receta)
+        // Formulario crear y editar
+        if (mostrarFormulario) {
 
-                        resultado.fold(
-                            onSuccess = { recetaCreada ->
+            FormularioRecetaScreen(
+                receta = recetaEditar,
+                categoriaInicial = recetaEditar?.categoriaId ?: 1,
+                errorServidor = error,
 
-                                categoriasPorReceta =
-                                    categoriasPorReceta +
-                                            (recetaCreada.id to categoriaId)
+                onCancelar = {
+                    mostrarFormulario = false
+                    recetaEditar = null
+                    error = null
+                },
 
-                                mensaje = "Receta creada correctamente."
-                                error = null
+                onGuardar = { receta, categoriaId ->
 
-                                mostrarFormulario = false
-                                recetaEditar = null
-                                recargar++
-                            },
+                    scope.launch {
 
-                            onFailure = {
-                                error = it.message
-                                    ?: "No se pudo crear la receta."
-                            }
-                        )
+                        error = null
 
-                    } else {
+                        if (recetaEditar == null) {
 
-                        val idReceta = recetaEditar!!.id
+                            val resultado = repository.crearReceta(receta.copy(categoriaId = categoriaId))
 
-                        val resultado = repository.actualizarReceta(
-                            idReceta,
-                            receta
-                        )
+                            resultado.fold(
+                                onSuccess = { recetaCreada ->
 
-                        resultado.fold(
-                            onSuccess = {
+                                    mensaje = "Receta creada correctamente."
+                                    error = null
 
-                                categoriasPorReceta =
-                                    categoriasPorReceta +
-                                            (idReceta to categoriaId)
+                                    mostrarFormulario = false
+                                    recetaEditar = null
+                                    recargar++
+                                },
 
-                                mensaje = "Receta actualizada correctamente."
-                                error = null
+                                onFailure = {
+                                    error = it.message
+                                        ?: "No se pudo crear la receta."
+                                }
+                            )
 
-                                mostrarFormulario = false
-                                recetaEditar = null
-                                recetaSeleccionada = null
-                                recargar++
-                            },
+                        } else {
 
-                            onFailure = {
-                                error = it.message
-                                    ?: "No se pudo actualizar la receta."
-                            }
-                        )
+                            val idReceta = recetaEditar!!.id
+
+                            val resultado = repository.actualizarReceta(
+                                idReceta,
+                                receta.copy(categoriaId = categoriaId)
+                            )
+
+                            resultado.fold(
+                                onSuccess = {
+
+                                    mensaje = "Receta actualizada correctamente."
+                                    error = null
+
+                                    mostrarFormulario = false
+                                    recetaEditar = null
+                                    recetaSeleccionada = null
+                                    recargar++
+                                },
+
+                                onFailure = {
+                                    error = it.message
+                                        ?: "No se pudo actualizar la receta."
+                                }
+                            )
+                        }
                     }
                 }
-            }
-        )
+            )
 
-        return
-    }
+        } else if (recetaSeleccionada != null) {
 
-    // Pantalla de detalle
-    if (recetaSeleccionada != null) {
+            // Pantalla de detalle
 
-        DetalleRecetaScreen(
-            receta = recetaSeleccionada!!,
+            DetalleRecetaScreen(
+                receta = recetaSeleccionada!!,
 
-            onVolver = {
-                recetaSeleccionada = null
-                mostrarDialogoEliminar = false
-            },
-
-            onEditar = {
-                error = null
-                recetaEditar = recetaSeleccionada
-                mostrarFormulario = true
-            },
-
-            onEliminar = {
-                mostrarDialogoEliminar = true
-            }
-        )
-
-        // Diálogo de confirmación
-        if (mostrarDialogoEliminar) {
-
-            AlertDialog(
-                onDismissRequest = {
+                onVolver = {
+                    recetaSeleccionada = null
                     mostrarDialogoEliminar = false
                 },
 
-                title = {
-                    Text("Confirmar eliminación")
-                },
-
-                text = {
-                    Text(
-                        "¿Deseas eliminar la receta " +
-                                "\"${recetaSeleccionada!!.nombre}\"?"
-                    )
-                },
-
-                confirmButton = {
-                    Button(
-                        onClick = {
-
-                            val receta = recetaSeleccionada!!
-
-                            scope.launch {
-
-                                val resultado =
-                                    repository.eliminarReceta(receta.id)
-
-                                resultado.fold(
-                                    onSuccess = {
-
-                                        categoriasPorReceta =
-                                            categoriasPorReceta - receta.id
-
-                                        mensaje =
-                                            "Receta eliminada correctamente."
-                                        error = null
-
-                                        mostrarDialogoEliminar = false
-                                        recetaSeleccionada = null
-                                        recargar++
-                                    },
-
-                                    onFailure = {
-
-                                        error = it.message
-                                            ?: "No se pudo eliminar la receta."
-
-                                        mostrarDialogoEliminar = false
-                                    }
-                                )
-                            }
-                        }
-                    ) {
-                        Text("Eliminar")
-                    }
-                },
-
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            mostrarDialogoEliminar = false
-                        }
-                    ) {
-                        Text("Cancelar")
-                    }
-                }
-            )
-        }
-
-        return
-    }
-
-    // Pantalla principal
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-
-        Text(
-            text = "Recetas",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Buscar
-        OutlinedTextField(
-            value = busqueda,
-            onValueChange = {
-                busqueda = it
-            },
-            label = {
-                Text("Buscar receta")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Filtro por categoría
-        Text(
-            text = "Filtrar por categoría",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Box(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-
-            OutlinedButton(
-                onClick = {
-                    desplegarFiltro = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    categoriaFiltro?.nombre ?: "Todas las categorías"
-                )
-            }
-
-            DropdownMenu(
-                expanded = desplegarFiltro,
-                onDismissRequest = {
-                    desplegarFiltro = false
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-
-                DropdownMenuItem(
-                    text = {
-                        Text("Todas las categorías")
-                    },
-                    onClick = {
-                        categoriaFiltro = null
-                        desplegarFiltro = false
-                    }
-                )
-
-                CategoriaCatalogo.categorias.forEach { categoria ->
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(categoria.nombre)
-                        },
-                        onClick = {
-                            categoriaFiltro = categoria
-                            desplegarFiltro = false
-                        }
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Crear receta
-        Button(
-            onClick = {
-                error = null
-                recetaEditar = null
-                mostrarFormulario = true
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("+ Crear receta")
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Mensaje de éxito
-        if (mensaje != null) {
-
-            Text(
-                text = mensaje!!,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        // Error y reintentar
-        if (error != null) {
-
-            Text(
-                text = error!!,
-                color = MaterialTheme.colorScheme.error
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Button(
-                onClick = {
+                onEditar = {
                     error = null
-                    recargar++
+                    recetaEditar = recetaSeleccionada
+                    mostrarFormulario = true
+                },
+
+                onEliminar = {
+                    mostrarDialogoEliminar = true
                 }
-            ) {
-                Text("Reintentar")
+            )
+
+            // Diálogo de confirmación
+            if (mostrarDialogoEliminar) {
+
+                AlertDialog(
+                    onDismissRequest = {
+                        mostrarDialogoEliminar = false
+                    },
+
+                    title = {
+                        Text("Confirmar eliminación")
+                    },
+
+                    text = {
+                        Text(
+                            "¿Deseas eliminar la receta " +
+                                    "\"${recetaSeleccionada!!.nombre}\"?"
+                        )
+                    },
+
+                    confirmButton = {
+                        Button(
+                            onClick = {
+
+                                val receta = recetaSeleccionada!!
+
+                                scope.launch {
+
+                                    val resultado =
+                                        repository.eliminarReceta(receta.id)
+
+                                    resultado.fold(
+                                        onSuccess = {
+
+                                            mensaje =
+                                                "Receta eliminada correctamente."
+                                            error = null
+
+                                            mostrarDialogoEliminar = false
+                                            recetaSeleccionada = null
+                                            recargar++
+                                        },
+
+                                        onFailure = {
+
+                                            error = it.message
+                                                ?: "No se pudo eliminar la receta."
+
+                                            mostrarDialogoEliminar = false
+                                        }
+                                    )
+                                }
+                            }
+                        ) {
+                            Text("Eliminar")
+                        }
+                    },
+
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                mostrarDialogoEliminar = false
+                            }
+                        ) {
+                            Text("Cancelar")
+                        }
+                    }
+                )
             }
-        }
 
-        // Aplicar búsqueda y filtro
-        val recetasFiltradas = recetas.filter { receta ->
+        } else {
 
-            val coincideNombre =
-                receta.nombre.contains(busqueda, ignoreCase = true)
+            // Pantalla principal
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
 
-            val categoriaReceta =
-                categoriasPorReceta[receta.id] ?: 1
+                Text(
+                    text = "Recetas",
+                    style = MaterialTheme.typography.headlineMedium
+                )
 
-            val coincideCategoria =
-                categoriaFiltro == null ||
-                        categoriaReceta == categoriaFiltro!!.id
+                Spacer(modifier = Modifier.height(16.dp))
 
-            coincideNombre && coincideCategoria
-        }
+                // Buscar
+                OutlinedTextField(
+                    value = busqueda,
+                    onValueChange = {
+                        busqueda = it
+                    },
+                    label = {
+                        Text("Buscar receta")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
-        when {
+                Spacer(modifier = Modifier.height(12.dp))
 
-            cargando -> {
+                // Filtro por categoría
+                Text(
+                    text = "Filtrar por categoría",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    CircularProgressIndicator()
-                }
-            }
 
-            error != null -> {
-                // El error y botón de reintentar están arriba
-            }
-
-            recetasFiltradas.isEmpty() -> {
-
-                Text(
-                    text = if (
-                        busqueda.isNotBlank() ||
-                        categoriaFiltro != null
+                    OutlinedButton(
+                        onClick = {
+                            desplegarFiltro = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        "No se encontraron recetas con esos filtros."
-                    } else {
-                        "No hay recetas disponibles."
+                        Text(
+                            categoriaFiltro?.nombre ?: "Todas las categorías"
+                        )
                     }
-                )
-            }
 
-            else -> {
+                    DropdownMenu(
+                        expanded = desplegarFiltro,
+                        onDismissRequest = {
+                            desplegarFiltro = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize()
+                        DropdownMenuItem(
+                            text = {
+                                Text("Todas las categorías")
+                            },
+                            onClick = {
+                                categoriaFiltro = null
+                                desplegarFiltro = false
+                            }
+                        )
+
+                        CategoriaCatalogo.categorias.forEach { categoria ->
+
+                            DropdownMenuItem(
+                                text = {
+                                    Text(categoria.nombre)
+                                },
+                                onClick = {
+                                    categoriaFiltro = categoria
+                                    desplegarFiltro = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Crear receta
+                Button(
+                    onClick = {
+                        error = null
+                        recetaEditar = null
+                        mostrarFormulario = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
+                    Text("+ Crear receta")
+                }
 
-                    items(recetasFiltradas) { receta ->
+                Spacer(modifier = Modifier.height(12.dp))
 
-                        val categoriaId =
-                            categoriasPorReceta[receta.id] ?: 1
+                // Mensaje de éxito
+                if (mensaje != null) {
 
-                        val categoriaNombre =
-                            CategoriaCatalogo.categorias
-                                .find { it.id == categoriaId }
-                                ?.nombre ?: "Desayunos"
+                    Text(
+                        text = mensaje!!,
+                        color = MaterialTheme.colorScheme.primary
+                    )
 
-                        Card(
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                // Error y reintentar
+                if (error != null) {
+
+                    Text(
+                        text = error!!,
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = {
+                            error = null
+                            recargar++
+                        }
+                    ) {
+                        Text("Reintentar")
+                    }
+                }
+
+                // Aplicar búsqueda y filtro
+                val recetasFiltradas = recetas.filter { receta ->
+
+                    val coincideNombre =
+                        receta.nombre.contains(busqueda, ignoreCase = true)
+
+                    val categoriaReceta = receta.categoriaId
+
+                    val coincideCategoria =
+                        categoriaFiltro == null ||
+                                categoriaReceta == categoriaFiltro!!.id
+
+                    coincideNombre && coincideCategoria
+                }
+
+                when {
+
+                    cargando -> {
+
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                                .clickable {
-                                    recetaSeleccionada = receta
-                                }
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    error != null -> {
+                        // El error y botón de reintentar están arriba
+                    }
+
+                    recetasFiltradas.isEmpty() -> {
+
+                        Text(
+                            text = if (
+                                busqueda.isNotBlank() ||
+                                categoriaFiltro != null
+                            ) {
+                                "No se encontraron recetas con esos filtros."
+                            } else {
+                                "No hay recetas disponibles."
+                            }
+                        )
+                    }
+
+                    else -> {
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize()
                         ) {
 
-                            Column(
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                AsyncImage(
-                                    model = "${BuildConfig.BASE_URL}Recetas/${receta.id}/imagen",
-                                    contentDescription = "Fotografía de ${receta.nombre}",
+                            items(recetasFiltradas) { receta ->
+
+                                val categoriaId = receta.categoriaId
+
+                                val categoriaNombre =
+                                    CategoriaCatalogo.categorias
+                                        .find { it.id == categoriaId }
+                                        ?.nombre ?: "Sin categoría"
+
+                                Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(140.dp),
-                                    contentScale = ContentScale.Crop
-                                )
+                                        .padding(vertical = 6.dp)
+                                        .clickable {
+                                            recetaSeleccionada = receta
+                                        }
+                                ) {
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                    Column(
+                                        modifier = Modifier.padding(16.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = "${BuildConfig.BASE_URL}Recetas/${receta.id}/imagen",
+                                            contentDescription = "Fotografía de ${receta.nombre}",
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(140.dp),
+                                            contentScale = ContentScale.Crop
+                                        )
 
-                                Text(
-                                    text = receta.nombre,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                        Spacer(modifier = Modifier.height(8.dp))
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = receta.nombre,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
 
-                                Text(receta.descripcion)
+                                        Spacer(modifier = Modifier.height(8.dp))
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                        Text(receta.descripcion)
 
-                                Text(
-                                    text = "Categoría: $categoriaNombre",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                        Spacer(modifier = Modifier.height(8.dp))
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Categoría: $categoriaNombre",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
 
-                                Text(
-                                    text = "Toca para ver detalles",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        Text(
+                                            text = "Toca para ver detalles",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -537,6 +544,18 @@ fun DetalleRecetaScreen(
     var mensajeImagen by remember { mutableStateOf<String?>(null) }
     var errorImagen by remember { mutableStateOf(false)
     }
+
+    // Modo de cocina: divide las instrucciones en pasos y permite avanzar/retroceder.
+    var modoCocina by remember { mutableStateOf(false) }
+    val pasosCocina = remember(receta.instrucciones) {
+        receta.instrucciones
+            .split(Regex("\\r?\\n|(?<=[.!?])\\s+"))
+            .map { it.trim().trim('-', '•', ' ') }
+            .filter { it.isNotBlank() }
+    }
+    var pasoActual by remember(receta.id) { mutableIntStateOf(0) }
+    // Una sola velocidad compartida entre el modo cocina y la lectura completa.
+    var velocidadLectura by remember(receta.id) { mutableFloatStateOf(1.0f) }
 
     // Photo Picker: permite seleccionar una imagen sin solicitar permisos de galería.
     val selectorImagen = rememberLauncherForActivityResult(
@@ -577,7 +596,7 @@ fun DetalleRecetaScreen(
                 } catch (e: Exception) {
                     mensajeImagen = e.message
                         ?: "No se pudo procesar la imagen seleccionada."
-                        errorImagen = true
+                    errorImagen = true
                 } finally {
                     subiendoImagen = false
                 }
@@ -595,7 +614,7 @@ fun DetalleRecetaScreen(
         Button(
             onClick = onVolver,
             colors = ButtonDefaults.buttonColors(
-                containerColor = androidx.compose.ui.graphics.Color(0xFF607D8B)
+                containerColor = MaterialTheme.colorScheme.primary
             )
         ) {
             Text("← Volver")
@@ -610,7 +629,7 @@ fun DetalleRecetaScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-      // Mostrar fotografía obtenida desde la API
+        // Mostrar fotografía obtenida desde la API
         AsyncImage(
             model = "${BuildConfig.BASE_URL}Recetas/${receta.id}/imagen",
             contentDescription = "Fotografía de ${receta.nombre}",
@@ -645,6 +664,59 @@ fun DetalleRecetaScreen(
         )
         Text(text = receta.instrucciones)
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                modoCocina = !modoCocina
+                pasoActual = 0
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (modoCocina) "Cerrar modo de cocina" else "Modo de cocina")
+        }
+
+        if (modoCocina) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Paso ${pasoActual + 1} de ${pasosCocina.size.coerceAtLeast(1)}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = pasosCocina.getOrNull(pasoActual)
+                            ?: "Agrega las instrucciones de preparación para usar el modo de cocina.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    TextToSpeechSection(
+                        recetaId = receta.id,
+                        texto = pasosCocina.getOrNull(pasoActual) ?: "",
+                        velocidad = velocidadLectura,
+                        onVelocidadChange = { velocidadLectura = it }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { if (pasoActual > 0) pasoActual-- },
+                            modifier = Modifier.weight(1f),
+                            enabled = pasoActual > 0
+                        ) { Text("Anterior") }
+                        Button(
+                            onClick = { if (pasoActual < pasosCocina.lastIndex) pasoActual++ },
+                            modifier = Modifier.weight(1f),
+                            enabled = pasoActual < pasosCocina.lastIndex
+                        ) { Text("Siguiente") }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
 // Lectura en voz alta de la receta
@@ -655,7 +727,9 @@ fun DetalleRecetaScreen(
         Descripción: ${receta.descripcion}.
         Ingredientes: ${receta.ingredientes}.
         Instrucciones: ${receta.instrucciones}.
-    """.trimIndent()
+    """.trimIndent(),
+            velocidad = velocidadLectura,
+            onVelocidadChange = { velocidadLectura = it }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -761,7 +835,7 @@ fun FormularioRecetaScreen(
         mutableStateOf(receta?.instrucciones ?: "")
     }
 
-    var categoriaSeleccionada by remember {
+    var categoriaSeleccionada by remember(receta?.id, categoriaInicial) {
         mutableStateOf(
             CategoriaCatalogo.categorias.find {
                 it.id == categoriaInicial
@@ -959,7 +1033,8 @@ fun FormularioRecetaScreen(
                             nombre = nombre.trim(),
                             descripcion = descripcion.trim(),
                             ingredientes = ingredientes.trim(),
-                            instrucciones = instrucciones.trim()
+                            instrucciones = instrucciones.trim(),
+                            categoriaId = categoriaSeleccionada.id
                         )
 
                         onGuardar(

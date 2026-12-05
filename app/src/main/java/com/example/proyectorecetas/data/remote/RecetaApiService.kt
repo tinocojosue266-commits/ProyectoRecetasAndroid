@@ -5,14 +5,20 @@ import com.example.proyectorecetas.data.model.Receta
 import com.example.proyectorecetas.data.model.ImagenBase64Request
 import com.example.proyectorecetas.data.model.ImagenBase64Response
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.*
 
 interface RecetaApiService {
 
-    // Obtener todas las recetas
+    // Obtener recetas con búsqueda y paginación
     @GET("Recetas")
-    suspend fun obtenerRecetas(): Response<List<Receta>>
+    suspend fun obtenerRecetas(
+        @Query("search") buscar: String? = null,
+        @Query("ingrediente") ingrediente: String? = null,
+        @Query("page") pagina: Int = 1,
+        @Query("pageSize") tamanioPagina: Int = 20
+    ): Response<List<Receta>>
 
     // Obtener una receta por ID
     @GET("Recetas/{id}")
@@ -20,20 +26,20 @@ interface RecetaApiService {
         @Path("id") id: Int
     ): Response<Receta>
 
-    // Crear una receta
+    // Crear receta
     @POST("Recetas")
     suspend fun crearReceta(
         @Body receta: Receta
     ): Response<Receta>
 
-    // Actualizar una receta
+    // Actualizar receta
     @PUT("Recetas/{id}")
     suspend fun actualizarReceta(
         @Path("id") id: Int,
         @Body receta: Receta
     ): Response<Receta>
 
-    // Eliminar una receta
+    // Eliminar receta
     @DELETE("Recetas/{id}")
     suspend fun eliminarReceta(
         @Path("id") id: Int
@@ -46,11 +52,43 @@ interface RecetaApiService {
         @Body imagen: ImagenBase64Request
     ): Response<ImagenBase64Response>
 
-    // Subir video mediante Multipart Form Data
+    // Subir imagen mediante multipart/form-data
     @Multipart
-    @POST("Recetas/{id}/video")
+    @PUT("Recetas/{id}/imagen")
+    suspend fun subirImagen(
+        @Path("id") id: Int,
+        @Part archivo: MultipartBody.Part
+    ): Response<ResponseBody>
+
+    // Consultar imagen
+    @GET("Recetas/{id}/imagen")
+    suspend fun obtenerImagen(
+        @Path("id") id: Int
+    ): Response<ResponseBody>
+
+    // Eliminar imagen
+    @DELETE("Recetas/{id}/imagen")
+    suspend fun eliminarImagen(
+        @Path("id") id: Int
+    ): Response<Unit>
+
+    // Subir video mediante multipart/form-data
+    @Multipart
+    @PUT("Recetas/{id}/video")
     suspend fun subirVideo(
         @Path("id") id: Int,
         @Part archivo: MultipartBody.Part
+    ): Response<ResponseBody>
+
+    // Consultar video
+    @GET("Recetas/{id}/video")
+    suspend fun obtenerVideo(
+        @Path("id") id: Int
+    ): Response<ResponseBody>
+
+    // Eliminar video
+    @DELETE("Recetas/{id}/video")
+    suspend fun eliminarVideo(
+        @Path("id") id: Int
     ): Response<Unit>
 }
